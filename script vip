@@ -1,0 +1,144 @@
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local LocalPlayer = Players.LocalPlayer
+
+-- === CRIAÇÃO DA UI (INTERFACE) ===
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "VipOptimizerUI"
+ScreenGui.ResetOnSpawn = false -- Para não sumir se morrer (opcional)
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Frame Principal (Fundo)
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 250, 0, 130)
+MainFrame.Position = UDim2.new(0.5, -125, 0.5, -65) -- Centralizado
+MainFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 40)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true -- Permite arrastar a janela
+MainFrame.Parent = ScreenGui
+
+-- Bordas Arredondadas
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 8)
+UICorner.Parent = MainFrame
+
+-- Título
+local Title = Instance.new("TextLabel")
+Title.Text = "VIP MENU"
+Title.Size = UDim2.new(1, 0, 0, 30)
+Title.BackgroundTransparency = 1
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 16
+Title.Parent = MainFrame
+
+-- Botão de Fechar (X)
+local CloseButton = Instance.new("TextButton")
+CloseButton.Name = "CloseButton"
+CloseButton.Text = "X"
+CloseButton.Size = UDim2.new(0, 30, 0, 30)
+CloseButton.Position = UDim2.new(1, -30, 0, 0)
+CloseButton.BackgroundTransparency = 1
+CloseButton.TextColor3 = Color3.fromRGB(255, 80, 80)
+CloseButton.Font = Enum.Font.GothamBold
+CloseButton.TextSize = 18
+CloseButton.Parent = MainFrame
+
+-- Botão de Ativar
+local ActivateButton = Instance.new("TextButton")
+ActivateButton.Name = "ActivateButton"
+ActivateButton.Text = "ATIVAR VIP"
+ActivateButton.Size = UDim2.new(0.8, 0, 0.4, 0)
+ActivateButton.Position = UDim2.new(0.1, 0, 0.4, 0)
+ActivateButton.BackgroundColor3 = Color3.fromRGB(0, 170, 100)
+ActivateButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+ActivateButton.Font = Enum.Font.GothamBold
+ActivateButton.TextSize = 14
+ActivateButton.Parent = MainFrame
+
+local BtnCorner = Instance.new("UICorner")
+BtnCorner.CornerRadius = UDim.new(0, 6)
+BtnCorner.Parent = ActivateButton
+
+-- === LÓGICA DO SCRIPT (SEU CÓDIGO) ===
+
+local connections = {} -- Guarda conexões
+
+local function ativarPasses()
+    local passesFolder = LocalPlayer:FindFirstChild("Passes")
+    
+    if not passesFolder then
+        -- Tenta esperar um pouco caso tenha acabado de carregar
+        passesFolder = LocalPlayer:WaitForChild("Passes", 5)
+    end
+
+    if not passesFolder then
+        warn("Pasta 'Passes' não encontrada!")
+        ActivateButton.Text = "ERRO: PASTA NÃO ACHADA"
+        task.wait(2)
+        ActivateButton.Text = "ATIVAR VIP"
+        return
+    end
+
+    local count = 0
+    for _, pass in ipairs(passesFolder:GetChildren()) do
+        local mudou = false
+        
+        -- Ativação
+        if pass:IsA("BoolValue") then
+            if pass.Value ~= true then
+                pass.Value = true
+                mudou = true
+            end
+        elseif pass:IsA("IntValue") or pass:IsA("NumberValue") then
+            if pass.Value ~= 1 then
+                pass.Value = 1
+                mudou = true
+            end
+        end
+
+        if mudou then count = count + 1 end
+
+        -- Monitoramento (Travamento)
+        if not connections[pass] then
+            connections[pass] = pass.Changed:Connect(function()
+                if pass:IsA("BoolValue") and pass.Value ~= true then
+                    pass.Value = true
+                elseif (pass:IsA("IntValue") or pass:IsA("NumberValue")) and pass.Value ~= 1 then
+                    pass.Value = 1
+                end
+            end)
+        end
+    end
+    
+    -- Feedback visual no botão
+    ActivateButton.Text = "SUCESSO (" .. count .. " ITENS)"
+    ActivateButton.BackgroundColor3 = Color3.fromRGB(0, 200, 255)
+    task.wait(2)
+    ActivateButton.Text = "ATIVAR VIP"
+    ActivateButton.BackgroundColor3 = Color3.fromRGB(0, 170, 100)
+end
+
+-- === CONECTAR OS BOTÕES ===
+
+-- Clicou em ativar
+ActivateButton.MouseButton1Click:Connect(function()
+    ativarPasses()
+end)
+
+-- Clicou no X (Limpeza total para não pesar)
+CloseButton.MouseButton1Click:Connect(function()
+    -- 1. Desconecta os eventos de monitoramento para liberar memória
+    for _, conn in pairs(connections) do
+        if conn then conn:Disconnect() end
+    end
+    connections = {} -- Limpa a tabela
+    
+    -- 2. Destrói a UI visualmente
+    ScreenGui:Destroy()
+    
+    -- 3. Opcional: Se for um script injetado, ele para de rodar aqui se o script pai for destruído.
+    script:Destroy() 
+end)
